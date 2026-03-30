@@ -1,0 +1,153 @@
+version: '3.8'
+
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "8001:8001"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - gateway
+      - voice
+      - frontend
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./services/gateway
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  voice:
+    build:
+      context: ./services/voice
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - redis
+      - voice-db
+    restart: unless-stopped
+
+  agent:
+    build:
+      context: ./services/agent
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - redis
+      - agent-db
+    restart: unless-stopped
+
+  lead:
+    build:
+      context: ./services/lead
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - lead-db
+    restart: unless-stopped
+
+  billing:
+    build:
+      context: ./services/billing
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - billing-db
+    restart: unless-stopped
+
+  scraper:
+    build:
+      context: ./services/scraper
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - lead-db
+    restart: unless-stopped
+
+  notification:
+    build:
+      context: ./services/notification
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    restart: unless-stopped
+
+  analytics:
+    build:
+      context: ./services/analytics
+    env_file: .env
+    volumes:
+      - ./shared:/app/shared
+    depends_on:
+      - analytics-db
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      - VITE_GRAPHQL_URL=http://localhost/graphql
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  voice-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - voice_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  agent-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - agent_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  lead-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - lead_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  billing-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - billing_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  analytics-db:
+    image: timescaledb/timescaledb:latest-pg16
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - analytics_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  voice_db_data:
+  agent_db_data:
+  lead_db_data:
+  billing_db_data:
+  analytics_db_data:
